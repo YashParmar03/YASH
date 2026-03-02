@@ -9,6 +9,8 @@ import {
     Container,
     Card,
     Spinner,
+    Toast,
+    ToastContainer,
 } from "react-bootstrap";
 import { Navigate } from "react-router-dom";
 
@@ -17,6 +19,20 @@ function ManageEmployees() {
     const [editId, setEditId] = useState(null);
     const [employees, setEmployees] = useState([]);
     const [loading, setLoading] = useState(false);
+
+    // ✅ Toast state
+    const [toast, setToast] = useState({
+        show: false,
+        message: "",
+        variant: "success",
+    });
+
+    const showToast = (message, variant = "success") => {
+        setToast({ show: true, message, variant });
+        setTimeout(() => {
+            setToast({ show: false, message: "", variant: "success" });
+        }, 2000);
+    };
 
     const emptyForm = {
         fullName: "",
@@ -34,6 +50,7 @@ function ManageEmployees() {
     };
 
     const [formData, setFormData] = useState(emptyForm);
+
     const token = localStorage.getItem("token");
     const user = JSON.parse(localStorage.getItem("user"));
 
@@ -48,11 +65,10 @@ function ManageEmployees() {
                 headers: { Authorization: `Bearer ${token}` },
             });
             const data = await res.json();
-            if (!res.ok) return alert(data.message || "Failed to load employees");
+            if (!res.ok) return showToast(data.message, "danger");
             setEmployees(data);
         } catch (err) {
-            console.error(err);
-            alert("Server error");
+            showToast("Server error", "danger");
         } finally {
             setLoading(false);
         }
@@ -67,26 +83,35 @@ function ManageEmployees() {
         setEditId(null);
         setFormData(emptyForm);
     };
+
     const handleClose = () => {
         setShow(false);
         setEditId(null);
         setFormData(emptyForm);
     };
-    const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+
+    const handleChange = (e) =>
+        setFormData({ ...formData, [e.target.name]: e.target.value });
 
     const createEmployee = async () => {
         try {
             const res = await fetch("http://localhost:5000/api/employees", {
                 method: "POST",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
                 body: JSON.stringify(formData),
             });
+
             const data = await res.json();
-            if (!res.ok) return alert(data.message || "Create failed");
+            if (!res.ok) return showToast(data.message, "danger");
+
             fetchEmployees();
             handleClose();
-        } catch (err) {
-            console.error(err);
+            showToast("Employee created successfully ✅");
+        } catch {
+            showToast("Server error", "danger");
         }
     };
 
@@ -94,59 +119,98 @@ function ManageEmployees() {
         try {
             const payload = { ...formData };
             if (!payload.password) delete payload.password;
-            const res = await fetch(`http://localhost:5000/api/employees/${editId}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                body: JSON.stringify(payload),
-            });
+
+            const res = await fetch(
+                `http://localhost:5000/api/employees/${editId}`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify(payload),
+                }
+            );
+
             const data = await res.json();
-            if (!res.ok) return alert(data.message || "Update failed");
+            if (!res.ok) return showToast(data.message, "danger");
+
             fetchEmployees();
             handleClose();
-        } catch (err) {
-            console.error(err);
+            showToast("Employee updated successfully ✏️");
+        } catch {
+            showToast("Server error", "danger");
         }
     };
 
-    const handleSubmit = (e) => { e.preventDefault(); editId ? updateEmployee() : createEmployee(); };
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        editId ? updateEmployee() : createEmployee();
+    };
+
     const handleEdit = (emp) => {
-        setFormData({ ...emp, joiningDate: emp.joiningDate ? emp.joiningDate.split("T")[0] : "", password: "" });
+        setFormData({
+            ...emp,
+            joiningDate: emp.joiningDate
+                ? emp.joiningDate.split("T")[0]
+                : "",
+            password: "",
+        });
         setEditId(emp._id);
         setShow(true);
     };
+
     const handleDelete = async (id) => {
         if (!window.confirm("Delete this employee?")) return;
+
         try {
-            const res = await fetch(`http://localhost:5000/api/employees/${id}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            const res = await fetch(
+                `http://localhost:5000/api/employees/${id}`,
+                {
+                    method: "DELETE",
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+
             const data = await res.json();
-            if (!res.ok) return alert(data.message || "Delete failed");
+            if (!res.ok) return showToast(data.message, "danger");
+
             fetchEmployees();
-        } catch (err) {
-            console.error(err);
+            showToast("Employee deleted successfully 🗑️");
+        } catch {
+            showToast("Server error", "danger");
         }
     };
 
     return (
         <Container fluid className="p-3">
+
+            {/* ✅ Toast Right Side */}
+            <ToastContainer position="top-end" className="p-3">
+                <Toast bg={toast.variant} show={toast.show}>
+                    <Toast.Body className="text-white fw-semibold">
+                        {toast.message}
+                    </Toast.Body>
+                </Toast>
+            </ToastContainer>
+
             <Card className="shadow-lg border-0 rounded-4">
                 <Card.Body>
 
-                    {/* HEADER */}
                     <Row className="mb-4 align-items-center">
-                        <Col xs={12} md={6}>
-                            <h4 className="fw-bold text-primary">👨‍💼 Manage Employees</h4>
+                        <Col md={6}>
+                            <h4 className="fw-bold text-primary">
+                                👨‍💼 Manage Employees
+                            </h4>
                         </Col>
-                        <Col xs={12} md={6} className="text-md-end text-start">
+                        <Col md={6} className="text-md-end">
                             <Button
                                 onClick={handleShow}
                                 className="px-4 py-2 fw-bold rounded-pill"
                                 style={{
-                                    background: "linear-gradient(90deg, #4e73df, #1cc88a)",
+                                    background:
+                                        "linear-gradient(90deg, #4e73df, #1cc88a)",
                                     border: "none",
-                                    color: "#fff",
                                 }}
                             >
                                 ➕ Add Employee
@@ -154,76 +218,61 @@ function ManageEmployees() {
                         </Col>
                     </Row>
 
-                    {/* TABLE */}
                     {loading ? (
                         <div className="text-center p-5">
                             <Spinner animation="border" />
                         </div>
                     ) : (
-                        <div className="table-responsive">
-                            <Table striped bordered hover className="align-middle shadow-sm">
-                                <thead className="table-dark">
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Email</th>
-                                        <th>Department</th>
-                                        <th>Role</th>
-                                        <th>Status</th>
-                                        <th width="160">Actions</th>
+                        <Table striped bordered hover>
+                            <thead className="table-dark">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Department</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {employees.map((emp) => (
+                                    <tr key={emp._id}>
+                                        <td>{emp.fullName}</td>
+                                        <td>{emp.email}</td>
+                                        <td>{emp.department}</td>
+                                        <td>{emp.role}</td>
+                                        <td>{emp.status}</td>
+                                        <td>
+                                            <Button
+                                                size="sm"
+                                                variant="warning"
+                                                onClick={() => handleEdit(emp)}
+                                            >
+                                                Edit
+                                            </Button>{" "}
+                                            <Button
+                                                size="sm"
+                                                variant="danger"
+                                                onClick={() =>
+                                                    handleDelete(emp._id)
+                                                }
+                                            >
+                                                Delete
+                                            </Button>
+                                        </td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {employees.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={6} className="text-center text-muted py-3">
-                                                No employees found
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        employees.map((emp) => (
-                                            <tr key={emp._id}>
-                                                <td className="fw-semibold">{emp.fullName}</td>
-                                                <td>{emp.email}</td>
-                                                <td>{emp.department || "-"}</td>
-                                                <td>{emp.role}</td>
-                                                <td>
-                                                    <span className={`badge ${emp.status === "Active" ? "bg-success" : "bg-danger"} py-1 px-2`}>
-                                                        {emp.status}
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline-warning"
-                                                        className="me-2 fw-bold"
-                                                        onClick={() => handleEdit(emp)}
-                                                    >
-                                                        Edit
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline-danger"
-                                                        className="fw-bold"
-                                                        onClick={() => handleDelete(emp._id)}
-                                                    >
-                                                        Delete
-                                                    </Button>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </Table>
-                        </div>
+                                ))}
+                            </tbody>
+                        </Table>
                     )}
                 </Card.Body>
             </Card>
 
-            {/* MODAL FORM */}
+            {/* ✅ FULL FORM RESTORED */}
             <Modal show={show} onHide={handleClose} size="lg" centered>
                 <Modal.Header closeButton className="bg-primary text-white">
                     <Modal.Title>
-                        {editId ? "✏️ Edit Employee" : "➕ Add Employee"}
+                        {editId ? "Edit Employee" : "Add Employee"}
                     </Modal.Title>
                 </Modal.Header>
 
@@ -231,75 +280,102 @@ function ManageEmployees() {
                     <Form onSubmit={handleSubmit}>
                         <Row className="g-3">
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Full Name</Form.Label>
-                                    <Form.Control name="fullName" value={formData.fullName} onChange={handleChange} required />
-                                </Form.Group>
+                                <Form.Label>Full Name</Form.Label>
+                                <Form.Control
+                                    name="fullName"
+                                    value={formData.fullName}
+                                    onChange={handleChange}
+                                    required
+                                />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Email</Form.Label>
-                                    <Form.Control type="email" name="email" value={formData.email} onChange={handleChange} required />
-                                </Form.Group>
+                                <Form.Label>Email</Form.Label>
+                                <Form.Control
+                                    type="email"
+                                    name="email"
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    required
+                                />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Password</Form.Label>
-                                    <Form.Control type="password" name="password" value={formData.password} onChange={handleChange} placeholder={editId ? "Leave blank to keep same" : ""} required={!editId} />
-                                </Form.Group>
+                                <Form.Label>Password</Form.Label>
+                                <Form.Control
+                                    type="password"
+                                    name="password"
+                                    value={formData.password}
+                                    onChange={handleChange}
+                                    placeholder={
+                                        editId
+                                            ? "Leave blank to keep same"
+                                            : ""
+                                    }
+                                    required={!editId}
+                                />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Mobile</Form.Label>
-                                    <Form.Control name="mobile" value={formData.mobile} onChange={handleChange} />
-                                </Form.Group>
+                                <Form.Label>Mobile</Form.Label>
+                                <Form.Control
+                                    name="mobile"
+                                    value={formData.mobile}
+                                    onChange={handleChange}
+                                />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Department</Form.Label>
-                                    <Form.Select name="department" value={formData.department} onChange={handleChange} required>
-                                        <option value="">Select Department</option>
-                                        <option value="IT">IT</option>
-                                        <option value="Accounts">Accounts</option>
-                                        <option value="Management">Management</option>
-                                        <option value="HR">HR</option>
-                                        <option value="Sales">Sales</option>
-                                    </Form.Select>
-                                </Form.Group>
+                                <Form.Label>Department</Form.Label>
+                                <Form.Select
+                                    name="department"
+                                    value={formData.department}
+                                    onChange={handleChange}
+                                    required
+                                >
+                                    <option value="IT">IT</option>
+                                    <option value="Accounts">Accounts</option>
+                                    <option value="Management">Management</option>
+                                    <option value="HR">HR</option>
+                                    <option value="Sales">Sales</option>
+                                </Form.Select>
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Designation</Form.Label>
-                                    <Form.Control name="designation" value={formData.designation} onChange={handleChange} />
-                                </Form.Group>
+                                <Form.Label>Designation</Form.Label>
+                                <Form.Control
+                                    name="designation"
+                                    value={formData.designation}
+                                    onChange={handleChange}
+                                />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Joining Date</Form.Label>
-                                    <Form.Control type="date" name="joiningDate" value={formData.joiningDate} onChange={handleChange} />
-                                </Form.Group>
+                                <Form.Label>Joining Date</Form.Label>
+                                <Form.Control
+                                    type="date"
+                                    name="joiningDate"
+                                    value={formData.joiningDate}
+                                    onChange={handleChange}
+                                />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Status</Form.Label>
-                                    <Form.Select name="status" value={formData.status} onChange={handleChange}>
-                                        <option>Active</option>
-                                        <option>Inactive</option>
-                                    </Form.Select>
-                                </Form.Group>
+                                <Form.Label>Status</Form.Label>
+                                <Form.Select
+                                    name="status"
+                                    value={formData.status}
+                                    onChange={handleChange}
+                                >
+                                    <option>Active</option>
+                                    <option>Inactive</option>
+                                </Form.Select>
                             </Col>
                         </Row>
 
                         <Button
                             type="submit"
-                            className="w-100 mt-4 fw-bold rounded-pill"
-                            style={{
-                                background: "linear-gradient(90deg, #4e73df, #1cc88a)",
-                                border: "none",
-                                color: "#fff",
-                                fontSize: "1.1rem",
-                                padding: "10px 0",
-                            }}
+                            className="w-100 mt-4 fw-bold"
                         >
                             {editId ? "Update Employee" : "Create Employee"}
                         </Button>

@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import { Button, Modal, Form, Table, Row, Col, Card, Spinner } from "react-bootstrap";
+import {
+    Button,
+    Modal,
+    Form,
+    Table,
+    Row,
+    Col,
+    Card,
+    Spinner,
+    Toast,
+    ToastContainer,
+} from "react-bootstrap";
 
 function ManageHR() {
     const [show, setShow] = useState(false);
@@ -22,6 +33,21 @@ function ManageHR() {
     const [formData, setFormData] = useState(emptyForm);
     const [hrList, setHr] = useState([]);
     const [loading, setLoading] = useState(false);
+
+    // ✅ Toast state
+    const [toast, setToast] = useState({
+        show: false,
+        message: "",
+        variant: "success",
+    });
+
+    const showToast = (message, variant = "success") => {
+        setToast({ show: true, message, variant });
+        setTimeout(() => {
+            setToast({ show: false, message: "", variant: "success" });
+        }, 2000);
+    };
+
     const token = localStorage.getItem("token");
 
     useEffect(() => {
@@ -38,7 +64,7 @@ function ManageHR() {
             const onlyHr = data.filter((u) => u.role === "HR");
             setHr(onlyHr);
         } catch (err) {
-            console.error("Fetch HR error:", err);
+            showToast("Failed to load HR list", "danger");
         } finally {
             setLoading(false);
         }
@@ -49,15 +75,20 @@ function ManageHR() {
         setEditId(null);
         setShow(true);
     };
+
     const handleClose = () => setShow(false);
-    const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+
+    const handleChange = (e) =>
+        setFormData({ ...formData, [e.target.name]: e.target.value });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
         try {
             const url = editId
                 ? `http://localhost:5000/api/employees/${editId}`
                 : "http://localhost:5000/api/employees";
+
             const method = editId ? "PUT" : "POST";
 
             const res = await fetch(url, {
@@ -69,23 +100,31 @@ function ManageHR() {
                 body: JSON.stringify(formData),
             });
 
+            const data = await res.json();
+
             if (!res.ok) {
-                const data = await res.json();
-                console.error("Save failed:", data.message);
-                return;
+                return showToast(data.message || "Save failed", "danger");
             }
 
             fetchHr();
             handleClose();
+
+            showToast(
+                editId
+                    ? "HR updated successfully ✏️"
+                    : "HR added successfully ✅"
+            );
         } catch (err) {
-            console.error("Save HR error:", err);
+            showToast("Server error", "danger");
         }
     };
 
     const handleEdit = (hr) => {
         setFormData({
             ...hr,
-            joiningDate: hr.joiningDate ? hr.joiningDate.split("T")[0] : "",
+            joiningDate: hr.joiningDate
+                ? hr.joiningDate.split("T")[0]
+                : "",
             password: "",
         });
         setEditId(hr._id);
@@ -94,21 +133,40 @@ function ManageHR() {
 
     const handleDelete = async (id) => {
         try {
-            await fetch(`http://localhost:5000/api/employees/${id}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            const res = await fetch(
+                `http://localhost:5000/api/employees/${id}`,
+                {
+                    method: "DELETE",
+                    headers: { Authorization: `Bearer ${token}` },
+                }
+            );
+
+            if (!res.ok) {
+                return showToast("Delete failed", "danger");
+            }
+
             fetchHr();
+            showToast("HR deleted successfully 🗑️");
         } catch (err) {
-            console.error("Delete HR error:", err);
+            showToast("Server error", "danger");
         }
     };
 
     return (
         <div className="container-fluid mt-4">
+
+            {/* ✅ TOAST RIGHT SIDE */}
+            <ToastContainer position="top-end" className="p-3">
+                <Toast bg={toast.variant} show={toast.show}>
+                    <Toast.Body className="text-white fw-semibold">
+                        {toast.message}
+                    </Toast.Body>
+                </Toast>
+            </ToastContainer>
+
             <Card className="shadow-lg rounded-4">
                 <Card.Body>
-                    {/* HEADER */}
+
                     <div className="d-flex justify-content-between align-items-center mb-4">
                         <h3 className="fw-bold text-primary">👩‍💼 Manage HR</h3>
                         <Button
@@ -124,7 +182,6 @@ function ManageHR() {
                         </Button>
                     </div>
 
-                    {/* TABLE */}
                     {loading ? (
                         <div className="text-center py-5">
                             <Spinner animation="border" />
@@ -152,8 +209,8 @@ function ManageHR() {
                                         </tr>
                                     ) : (
                                         hrList.map((hr, index) => (
-                                            <tr key={hr._id} className="align-middle">
-                                                <td className="fw-semibold">{index + 1}</td>
+                                            <tr key={hr._id}>
+                                                <td>{index + 1}</td>
                                                 <td>{hr.fullName}</td>
                                                 <td>{hr.email}</td>
                                                 <td>{hr.mobile}</td>
@@ -187,7 +244,7 @@ function ManageHR() {
                 </Card.Body>
             </Card>
 
-            {/* MODAL FORM */}
+            {/* MODAL SAME AS YOUR CODE */}
             <Modal show={show} onHide={handleClose} centered size="lg">
                 <Modal.Header closeButton className="bg-primary text-white">
                     <Modal.Title>{editId ? "✏️ Edit HR" : "➕ Add HR"}</Modal.Title>
@@ -197,93 +254,43 @@ function ManageHR() {
                     <Modal.Body>
                         <Row className="g-3">
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Full Name</Form.Label>
-                                    <Form.Control
-                                        name="fullName"
-                                        value={formData.fullName}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
+                                <Form.Label>Full Name</Form.Label>
+                                <Form.Control name="fullName" value={formData.fullName} onChange={handleChange} required />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Email</Form.Label>
-                                    <Form.Control
-                                        type="email"
-                                        name="email"
-                                        value={formData.email}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
+                                <Form.Label>Email</Form.Label>
+                                <Form.Control type="email" name="email" value={formData.email} onChange={handleChange} required />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Mobile</Form.Label>
-                                    <Form.Control
-                                        name="mobile"
-                                        value={formData.mobile}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
+                                <Form.Label>Mobile</Form.Label>
+                                <Form.Control name="mobile" value={formData.mobile} onChange={handleChange} required />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">HR ID</Form.Label>
-                                    <Form.Control
-                                        name="employeeId"
-                                        value={formData.employeeId}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
+                                <Form.Label>HR ID</Form.Label>
+                                <Form.Control name="employeeId" value={formData.employeeId} onChange={handleChange} required />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Designation</Form.Label>
-                                    <Form.Control
-                                        name="designation"
-                                        value={formData.designation}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
+                                <Form.Label>Designation</Form.Label>
+                                <Form.Control name="designation" value={formData.designation} onChange={handleChange} required />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Joining Date</Form.Label>
-                                    <Form.Control
-                                        type="date"
-                                        name="joiningDate"
-                                        value={formData.joiningDate}
-                                        onChange={handleChange}
-                                        required
-                                    />
-                                </Form.Group>
+                                <Form.Label>Joining Date</Form.Label>
+                                <Form.Control type="date" name="joiningDate" value={formData.joiningDate} onChange={handleChange} required />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Username</Form.Label>
-                                    <Form.Control
-                                        name="username"
-                                        value={formData.username}
-                                        onChange={handleChange}
-                                    />
-                                </Form.Group>
+                                <Form.Label>Username</Form.Label>
+                                <Form.Control name="username" value={formData.username} onChange={handleChange} />
                             </Col>
+
                             <Col md={6}>
-                                <Form.Group>
-                                    <Form.Label className="fw-semibold">Password</Form.Label>
-                                    <Form.Control
-                                        type="password"
-                                        name="password"
-                                        value={formData.password}
-                                        onChange={handleChange}
-                                    />
-                                </Form.Group>
+                                <Form.Label>Password</Form.Label>
+                                <Form.Control type="password" name="password" value={formData.password} onChange={handleChange} />
                             </Col>
                         </Row>
                     </Modal.Body>
@@ -292,15 +299,12 @@ function ManageHR() {
                         <Button variant="secondary" onClick={handleClose}>
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            className="fw-bold"
+                        <Button type="submit" className="fw-bold"
                             style={{
                                 background: "linear-gradient(90deg, #4e73df, #1cc88a)",
                                 border: "none",
                                 color: "#fff",
-                            }}
-                        >
+                            }}>
                             {editId ? "Update" : "Save"}
                         </Button>
                     </Modal.Footer>
