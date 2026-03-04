@@ -43,7 +43,7 @@ function ACalendar() {
             {/* HEADER */}
             <Row className="mb-4 align-items-center">
                 <Col>
-                    <h3 style={{ fontWeight: "700" }}>📅 Admin Calendar Dashboard</h3>
+                    <h3 style={{ fontWeight: "700" }}>📅 Admin & Hr Calendar Dashboard</h3>
                     <p className="text-muted">Admin & HR can manage events efficiently</p>
                 </Col>
                 <Col className="text-end">

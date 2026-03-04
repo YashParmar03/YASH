@@ -12,12 +12,11 @@ exports.getAttendance = async (req, res) => {
             records = await Attendance.find().sort({ date: -1 });
         }
         else if (user.role === "HR") {
-            const employees = await Employee.find({ role: "Employee" });
-            const employeeIds = employees.map((e) => e._id);
-            records = await Attendance.find({ userId: { $in: employeeIds } })
-                .sort({ date: -1 });
+            // HR can see all employee attendance
+            records = await Attendance.find().sort({ date: -1 });
         }
         else {
+            // Employee sees only their attendance
             records = await Attendance.find({ userId: user._id })
                 .sort({ date: -1 });
         }
@@ -28,7 +27,6 @@ exports.getAttendance = async (req, res) => {
         res.status(500).json([]);
     }
 };
-
 
 // ================= POST ATTENDANCE =================
 exports.postAttendance = async (req, res) => {

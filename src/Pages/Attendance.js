@@ -16,32 +16,35 @@ const Attendance = () => {
 
     const today = new Date().toISOString().split("T")[0];
 
-    useEffect(() => {
-        const fetchAttendance = async () => {
-            try {
-                const token = localStorage.getItem("token");
-                const res = await fetch("http://localhost:5000/api/attendance", {
-                    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-                });
-                const data = await res.json();
-                if (!Array.isArray(data)) return setAttendanceHistory([]);
-                setAttendanceHistory(data);
+    // ------------------ FETCH ATTENDANCE ------------------
+    const fetchAttendance = async () => {
+        try {
+            const token = localStorage.getItem("token");
+            const res = await fetch("http://localhost:5000/api/attendance", {
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            });
+            const data = await res.json();
+            if (!Array.isArray(data)) return setAttendanceHistory([]);
+            setAttendanceHistory(data);
 
-                const record = data.find(
-                    (a) => a.date === today && a.name === (user?.fullName || "Employee")
-                );
-                if (record) {
-                    setTodayRecord(record);
-                    setCheckInTime(new Date(`${record.date} ${record.checkIn}`).getTime());
-                    if (record.checkOut) setCheckOutTime(new Date(`${record.date} ${record.checkOut}`).getTime());
-                }
-            } catch (err) {
-                console.error("Attendance error:", err);
+            const record = data.find(
+                (a) => a.date === today && a.name === (user?.fullName || "Employee")
+            );
+            if (record) {
+                setTodayRecord(record);
+                setCheckInTime(new Date(`${record.date} ${record.checkIn}`).getTime());
+                if (record.checkOut) setCheckOutTime(new Date(`${record.date} ${record.checkOut}`).getTime());
             }
-        };
+        } catch (err) {
+            console.error("Attendance error:", err);
+        }
+    };
+
+    useEffect(() => {
         fetchAttendance();
     }, [user]);
 
+    // ------------------ CHECK LEAVE ------------------
     useEffect(() => {
         const checkLeave = async () => {
             try {
@@ -66,6 +69,7 @@ const Attendance = () => {
         checkLeave();
     }, [user]);
 
+    // ------------------ TIMER ------------------
     useEffect(() => {
         let interval = null;
         if (checkInTime && !checkOutTime) {
@@ -81,14 +85,39 @@ const Attendance = () => {
         return `${h}:${m}:${s}`;
     };
 
-    const handleCheckIn = () => {
+    // ------------------ CHECK IN ------------------
+    const handleCheckIn = async () => {
         if (onLeave) return alert("🚫 You are on Approved Leave today!");
         if (todayRecord) return alert("Already checked in today!");
-        setCheckInTime(Date.now());
+
+        const checkInTimestamp = Date.now();
+        setCheckInTime(checkInTimestamp);
         setCheckOutTime(null);
         setTimer(0);
+
+        const token = localStorage.getItem("token");
+        const newEntry = {
+            name: user?.fullName || "Employee",
+            date: today,
+            checkIn: new Date(checkInTimestamp).toLocaleTimeString(),
+        };
+
+        try {
+            const res = await fetch("http://localhost:5000/api/attendance", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                body: JSON.stringify(newEntry),
+            });
+            const savedEntry = await res.json();
+            // ✅ REFRESH ATTENDANCE FROM BACKEND
+            fetchAttendance();
+            setTodayRecord(savedEntry);
+        } catch (err) {
+            console.error("Check-in error:", err);
+        }
     };
 
+    // ------------------ CHECK OUT ------------------
     const handleCheckOut = async () => {
         if (onLeave) return alert("🚫 You are on Approved Leave today!");
         if (!checkInTime) return alert("Check in first!");
@@ -106,19 +135,23 @@ const Attendance = () => {
         };
 
         const token = localStorage.getItem("token");
-        await fetch("http://localhost:5000/api/attendance", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-            body: JSON.stringify(newEntry),
-        });
-
-        setAttendanceHistory([...attendanceHistory, newEntry]);
-        setTodayRecord(newEntry);
+        try {
+            const res = await fetch("http://localhost:5000/api/attendance", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                body: JSON.stringify(newEntry),
+            });
+            const savedEntry = await res.json();
+            // ✅ REFRESH ATTENDANCE FROM BACKEND
+            fetchAttendance();
+            setTodayRecord(savedEntry);
+        } catch (err) {
+            console.error("Check-out error:", err);
+        }
     };
 
     return (
         <Container fluid className="p-3">
-
             {/* HEADER */}
             <Row className="mb-4">
                 <Col>
@@ -178,14 +211,14 @@ const Attendance = () => {
                         </thead>
                         <tbody>
                             {attendanceHistory.map((item, index) => (
-                                <tr key={index}>
+                                <tr key={item._id || index}>
                                     <td>{index + 1}</td>
                                     <td>{item.date}</td>
                                     <td>{item.checkIn}</td>
                                     <td>{item.checkOut || "-"}</td>
                                     <td>
                                         <Badge bg="info" text="dark">
-                                            {item.totalHours}
+                                            {item.totalHours || "-"}
                                         </Badge>
                                     </td>
                                 </tr>
